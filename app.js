@@ -1,10 +1,6 @@
-export default function createApp(express, bodyParser, createReadStream, crypto, http, mongoose) {
+export default function createApp(express, bodyParser, createReadStream, crypto, http, MongoClient) {
     const app = express();
     const filePath = import.meta.url.substring(process.platform === 'win32' ? 8 : 7);
-    const userSchema = mongoose.Schema({
-        login: String,
-        password: String
-    });
 
     app.use((req, res, next) => {
         res.setHeader('Access-Control-Allow-Origin', '*');
@@ -77,11 +73,9 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
         let connection;
 
         try {
-            connection = mongoose.createConnection(connectionString);
-            await connection.asPromise();
-
-            const User = connection.model('User', userSchema, 'users');
-            await User.create({ login, password });
+            connection = new MongoClient(connectionString, { useNewUrlParser: true });
+            await connection.connect();
+            await connection.db().collection('users').insertOne({ login, password });
             res.sendStatus(200);
         } catch (error) {
             next(error);
