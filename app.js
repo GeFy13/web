@@ -1,6 +1,10 @@
-export default function createApp(express, bodyParser, createReadStream, crypto, http) {
+export default function createApp(express, bodyParser, createReadStream, crypto, http, mongoose) {
     const app = express();
     const filePath = import.meta.url.substring(process.platform === 'win32' ? 8 : 7);
+    const userSchema = mongoose.Schema({
+        login: String,
+        password: String
+    });
 
     app.use((req, res, next) => {
         res.setHeader('Access-Control-Allow-Origin', '*');
@@ -27,11 +31,12 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
         stream.pipe(res);
     });
 
-    app.get('/sha1/:input/', (req, res) => {
-        const hash = crypto.createHash('sha1').update(req.params.input).digest('hex');
+    app.get('/sha1/:input', (req, res) => {
+        const hash = crypto.createHash('sha1').update(String(req.params.input)).digest('hex');
         res.send(hash);
     });
 
+    app.post('/insert/', insertUser);
     app.get('/req/', requestResource);
     app.post('/req/', requestResource);
 
@@ -59,6 +64,36 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
         }).on('error', (error) => {
             res.status(502).send(error.message);
         });
+    }
+
+    async function insertUser(req, res, next) {
+        const { login, password, URL: connectionString } = req.body;
+
+        if (!login || !password || !connectionString) {
+            res.status(400).send('Body parameters login, password and URL are required');
+            return;
+        }
+
+        let connection;
+
+        try {
+            connection = mongoose.createConnection();
+            await new Promise((resolve, reject) => {
+                connection.once('open', resolve);
+                connection.once('error', reject);
+                connection.openUri(connectionString, { useNewUrlParser: true });
+            });
+
+            const User = connection.model('User', userSchema, 'users');
+            await User.create({ login, password });
+            res.sendStatus(200);
+        } catch (error) {
+            next(error);
+        } finally {
+            if (connection) {
+                await connection.close();
+            }
+        }
     }
 
     app.use((error, req, res, next) => {
