@@ -3,3 +3,7 @@ modules = ["nodejs-20"]
 
 [nix]
 channel = "stable-25_05"
+
+[deployment]
+deploymentTarget = "cloudrun"
+run = "npm start"
