@@ -77,12 +77,8 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
         let connection;
 
         try {
-            connection = mongoose.createConnection();
-            await new Promise((resolve, reject) => {
-                connection.once('open', resolve);
-                connection.once('error', reject);
-                connection.openUri(connectionString, { useNewUrlParser: true });
-            });
+            connection = mongoose.createConnection(connectionString);
+            await connection.asPromise();
 
             const User = connection.model('User', userSchema, 'users');
             await User.create({ login, password });

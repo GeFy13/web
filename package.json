@@ -9,6 +9,6 @@
   "dependencies": {
     "body-parser": "^2.2.0",
     "express": "^5.1.0",
-    "mongoose": "5.8.11"
+    "mongoose": "^9.11.4"
   }
 }
