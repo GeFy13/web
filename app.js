@@ -30,7 +30,7 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
                 res.status(500).send('WORDPRESS_ORIGIN must use HTTPS');
                 return;
             }
-            const requestPath = req.originalUrl.replace(/^\\/wordpress(?=\\/|$)/, '') || '/';
+            const requestPath = req.originalUrl.replace(/^\/wordpress(?=\/|$)/, '') || '/';
             target = new URL(requestPath, base);
         } catch {
             res.status(500).send('WORDPRESS_ORIGIN is invalid');
