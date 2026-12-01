@@ -4,9 +4,10 @@ import { createReadStream } from 'node:fs';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import mongodb from 'mongodb';
+import pug from 'pug';
 import appSrc from './app.js';
 
 const { MongoClient } = mongodb;
-const app = appSrc(express, bodyParser, createReadStream, crypto, http, MongoClient);
+const app = appSrc(express, bodyParser, createReadStream, crypto, http, MongoClient, pug);
 
 app.listen(process.env.PORT);
