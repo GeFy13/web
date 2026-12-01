@@ -51,8 +51,16 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
             if (headers.location) {
                 try {
                     const redirect = new URL(headers.location, target);
-                    if (redirect.origin === target.origin) {
-                        headers.location = '/wordpress' + redirect.pathname + redirect.search + redirect.hash;
+                    const isWordPressHost =
+                        redirect.origin === target.origin ||
+                        redirect.host === req.get('host');
+
+                    if (isWordPressHost) {
+                        const wordpressPath = redirect.pathname.startsWith('/wordpress/')
+                            ? redirect.pathname
+                            : '/wordpress' + (redirect.pathname.startsWith('/') ? redirect.pathname : '/' + redirect.pathname);
+
+                        headers.location = wordpressPath + redirect.search + redirect.hash;
                     }
                 } catch {
                     // Preserve non-URL Location headers unchanged.
