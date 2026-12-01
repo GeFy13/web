@@ -1,4 +1,4 @@
-export default function createApp(express, bodyParser, createReadStream, crypto, http, MongoClient, pug) {
+export default function createApp(express, bodyParser, createReadStream, crypto, http, https, MongoClient, pug) {
     const app = express();
     const filePath = import.meta.url.substring(process.platform === 'win32' ? 8 : 7);
 
@@ -7,12 +7,64 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
         res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,OPTIONS,DELETE');
         res.setHeader('Access-Control-Allow-Headers', 'ngrok-skip-browser-warning');
 
-        if (req.path !== '/' && !req.path.endsWith('/')) {
+        if (!req.path.startsWith('/wordpress') && req.path !== '/' && !req.path.endsWith('/') && !/\.[a-z0-9]+$/i.test(req.path)) {
             res.redirect(`${req.path}/${req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : ''}`);
             return;
         }
 
         next();
+    });
+
+    // Proxy WordPress requests before body parsers so uploads and request bodies stream unchanged.
+    app.use('/wordpress', (req, res) => {
+        const origin = process.env.WORDPRESS_ORIGIN;
+        if (!origin) {
+            res.status(503).send('WORDPRESS_ORIGIN is not configured');
+            return;
+        }
+
+        let target;
+        try {
+            const base = new URL(origin);
+            if (base.protocol !== 'https:') {
+                res.status(500).send('WORDPRESS_ORIGIN must use HTTPS');
+                return;
+            }
+            const requestPath = req.originalUrl.replace(/^\\/wordpress(?=\\/|$)/, '') || '/';
+            target = new URL(requestPath, base);
+        } catch {
+            res.status(500).send('WORDPRESS_ORIGIN is invalid');
+            return;
+        }
+
+        const proxyRequest = https.request(target, {
+            method: req.method,
+            headers: {
+                ...req.headers,
+                host: target.host,
+                'ngrok-skip-browser-warning': '1'
+            }
+        }, (proxyResponse) => {
+            const headers = { ...proxyResponse.headers };
+            if (headers.location) {
+                try {
+                    const redirect = new URL(headers.location, target);
+                    if (redirect.origin === target.origin) {
+                        headers.location = '/wordpress' + redirect.pathname + redirect.search + redirect.hash;
+                    }
+                } catch {
+                    // Preserve non-URL Location headers unchanged.
+                }
+            }
+            res.writeHead(proxyResponse.statusCode || 502, headers);
+            proxyResponse.pipe(res);
+        });
+
+        proxyRequest.on('error', (error) => {
+            if (!res.headersSent) res.status(502).send('WordPress proxy error: ' + error.message);
+            else res.end();
+        });
+        req.pipe(proxyRequest);
     });
 
     app.use(bodyParser.urlencoded({ extended: false }));
