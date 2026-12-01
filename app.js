@@ -1,4 +1,4 @@
-export default function createApp(express, bodyParser, createReadStream, crypto, http, MongoClient) {
+export default function createApp(express, bodyParser, createReadStream, crypto, http, MongoClient, pug) {
     const app = express();
     const filePath = import.meta.url.substring(process.platform === 'win32' ? 8 : 7);
 
@@ -16,10 +16,48 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
     });
 
     app.use(bodyParser.urlencoded({ extended: false }));
+    app.use(bodyParser.json());
 
     app.get('/login/', (req, res) => {
         res.send('b528c14c-dcc3-4921-816b-e1e62683ab80');
     });
+
+    app.post('/render/', renderTemplate);
+
+    async function renderTemplate(req, res, next) {
+        const address = req.query.addr;
+        const { random2, random3 } = req.body || {};
+
+        if (!address) {
+            res.status(400).send('Query parameter addr is required');
+            return;
+        }
+
+        if (random2 === undefined || random3 === undefined) {
+            res.status(400).send('JSON body must contain random2 and random3');
+            return;
+        }
+
+        try {
+            const templateUrl = new URL(address);
+            if (!['http:', 'https:'].includes(templateUrl.protocol)) {
+                res.status(400).send('Only HTTP and HTTPS template URLs are supported');
+                return;
+            }
+
+            const response = await fetch(templateUrl);
+            if (!response.ok) {
+                res.status(502).send(`Template request failed: ${response.status} ${response.statusText}`);
+                return;
+            }
+
+            const template = await response.text();
+            const html = pug.render(template, { random2, random3 });
+            res.type('html').send(html);
+        } catch (error) {
+            next(error);
+        }
+    }
 
     app.get('/code/', (req, res, next) => {
         const stream = createReadStream(filePath);
