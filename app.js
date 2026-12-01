@@ -42,6 +42,8 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
             headers: {
                 ...req.headers,
                 host: target.host,
+                'x-forwarded-host': req.get('host'),
+                'x-forwarded-proto': req.get('x-forwarded-proto') || req.protocol,
                 'ngrok-skip-browser-warning': '1'
             }
         }, (proxyResponse) => {
