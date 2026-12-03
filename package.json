@@ -10,6 +10,7 @@
     "body-parser": "^2.2.0",
     "express": "^5.1.0",
     "mongodb": "3.4.0",
+    "playwright": "^1.65.2",
     "pug": "^3.0.3"
   }
 }
