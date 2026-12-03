@@ -1,3 +1,5 @@
+import { chromium } from 'playwright';
+
 export default function createApp(express, bodyParser, createReadStream, crypto, http, https, MongoClient, pug) {
     const app = express();
     const filePath = import.meta.url.substring(process.platform === 'win32' ? 8 : 7);
@@ -85,6 +87,42 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
     });
 
     app.post('/render/', renderTemplate);
+
+    app.get('/test/', async (req, res) => {
+        const address = req.query.URL;
+
+        if (!address) {
+            res.status(400).type('text/plain').send('Query parameter URL is required');
+            return;
+        }
+
+        let browser;
+
+        try {
+            browser = await chromium.launch({ headless: true });
+
+            const page = await browser.newPage();
+            await page.goto(address, { waitUntil: 'networkidle', timeout: 30000 });
+
+            await page.locator('#bt').click();
+
+            await page.waitForFunction(() => {
+                const input = document.querySelector('#inp');
+                return input && input.value.trim() !== '';
+            }, { timeout: 15000 });
+
+            const result = await page.locator('#inp').inputValue();
+
+            res.type('text/plain').send(result);
+
+        } catch (error) {
+            res.status(500).type('text/plain').send(error.message);
+        } finally {
+            if (browser) {
+                await browser.close();
+            }
+        }
+    });
 
     async function renderTemplate(req, res, next) {
         const address = req.query.addr;
