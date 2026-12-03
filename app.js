@@ -99,7 +99,10 @@ export default function createApp(express, bodyParser, createReadStream, crypto,
         let browser;
 
         try {
-            browser = await chromium.launch({ headless: true });
+            browser = await chromium.launch({
+                headless: true,
+                executablePath: '/home/runner/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome'
+            });
 
             const page = await browser.newPage();
             await page.goto(address, { waitUntil: 'networkidle', timeout: 30000 });
